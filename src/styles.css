@@ -732,3 +732,16 @@ textarea {
   flex: none;
   border: var(--bw) solid var(--border);
 }
+
+/* Real artwork (optional TMDB posters) sits on top of the colour placeholder */
+.has-art {
+  position: relative;
+  overflow: hidden;
+}
+.has-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

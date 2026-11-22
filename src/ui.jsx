@@ -1,4 +1,6 @@
 import { GENRES } from './data.js';
+import { useState } from 'react';
+import { imageUrl, useArt } from './lib/art.js';
 
 const ICONS = {
   home: (
@@ -61,13 +63,17 @@ export function Icon({ name, size = 22 }) {
 }
 
 export function Poster({ t, className = 'poster' }) {
+  const art = useArt(t);
+  const [failed, setFailed] = useState(false);
+  const showImg = art && art.poster && !failed;
   return (
     <div
-      className={className}
+      className={`${className} has-art`}
       style={{ background: `linear-gradient(160deg, ${t.colors[0]}, ${t.colors[1]})` }}
       aria-hidden="true"
     >
-      {t.name[0]}
+      {!showImg && t.name[0]}
+      {showImg && <img src={imageUrl(art.poster)} alt="" loading="lazy" onError={() => setFailed(true)} />}
     </div>
   );
 }

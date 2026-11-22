@@ -67,11 +67,32 @@
 **Result:** 27 checks, all passing. They also caught that a seeded title already had a rating, so the Rate screen pre-fills it (intended behaviour, test corrected).
 **Lesson:** Playwright treats `aria-disabled` buttons as not clickable, but real users can tap them, which is exactly the case the "Save with no stars" error path needs.
 
-## Entry 9. (Bonus) Firebase storage of interaction logs
+## Entry 9. (Bonus) Firebase: store and retrieve user data and interaction logs
 
-**Prompt:** "Add optional Firebase Firestore logging of friction events. It must be off unless environment variables are set, must not break the app if Firebase fails, and must let me read the last 20 events back in the Lab."
-**Result:** `lib/logger.js` with dynamic imports, `pushCloud`, `fetchCloud`, and a "Load from cloud" button.
-**Your step:** Create the Firebase project, add the keys to `.env`, and write your own Firestore security rules (see README).
+**Goal:** A real database round trip, not only a write-only log.
+**Prompt:** "Integrate Firebase into my React app. Use anonymous authentication so there is no sign-up. Store each user's ratings, watchlist and watched list in Firestore and load them when the app starts. Store every friction-log event too and let me read them back and show counts by source. It must stay off unless environment variables are set, and the app must still work if Firebase fails."
+**Result:** `lib/logger.js` (auth, `loadState`, `saveState`, `pushCloud`, `fetchCloud`, `fetchInsights`), sync effects in `store.jsx`, and a Cloud panel in the Lab.
+**Challenge 1:** Signing in again on every page load would create a new anonymous user each time, so saved data would never come back.
+**Follow-up prompt:** "My uid changes on every reload. Restore the previous anonymous session before deciding whether to sign in."
+**Fix:** `await auth.authStateReady()` before checking `auth.currentUser`; only call `signInAnonymously` if there is no user.
+**Challenge 2:** The first load could overwrite the user's cloud data with the app's local sample data.
+**Fix:** A `cloudReady` flag: nothing is written until the first load has finished, and a failed load (`undefined`) never triggers a write.
+**Challenge 3:** Querying logs by `uid` and ordering by time needs a composite index.
+**Fix:** Store logs in the subcollection `users/{uid}/frictionLogs`, so a plain `orderBy('createdAt')` works, and the security rule `request.auth.uid == uid` protects everything under the user.
+**Verification:** Tested against an in-memory fake of Firestore/Auth: data written, local storage wiped, page reloaded, ratings restored from the "cloud" with the same user id. Then repeated against your real project using the screenshots listed in the README.
+
+## Entry 10. Replacing sample data with real movies and artwork
+
+**Goal:** Real, recognisable titles with accurate descriptions, without breaking the adaptive features or stored user data.
+**Prompt:** "Replace the invented sample titles with real movies and TV series across my five genres. For each one give year, director or creator, runtime, age rating and a short spoiler-free description in your own words. Keep the genre filters, recommendations and search working. Add optional real posters from TMDB using an API key from an environment variable, with a fallback if it is missing or fails."
+**Result:** `data.js` (40 titles), `lib/art.js` (TMDB lookup, cache, `useArt` hook), poster and hero updates.
+**Challenge 1:** Old saved data (ratings and watchlist for titles that no longer exist) could crash lists or inflate counts, locally and in Firestore.
+**Fix:** New storage keys (`movix2_*`) and filtering of unknown ids when restoring cloud data.
+**Challenge 2:** A film can belong to several genres (for example Coco is Family and Comedy), but the chips and recommendations used one genre.
+**Fix:** A `genres` array: the chips match any genre; recommendations score every genre of a title.
+**Challenge 3:** TMDB failures (no key, offline, rate limit) must never show broken images.
+**Fix:** Colour poster underneath, image on top only when it loads; failures are not cached so the next visit retries.
+**Verification:** Script checking every title has all fields, valid genres and a sensible description length; browser tests with the TMDB API mocked for both success and failure.
 
 ---
 

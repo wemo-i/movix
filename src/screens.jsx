@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAdaptive, DEFAULT_SETTINGS } from './adaptive/AdaptiveProvider.jsx';
 import { useDwell } from './adaptive/useDwell.js';
 import { useStore } from './store.jsx';
-import { fetchCloud, cloudEnabled } from './lib/logger.js';
-import { TITLES, byId, recommend, reviewsFor, tasteSummary } from './data.js';
+import { fetchCloud, fetchInsights, cloudEnabled } from './lib/logger.js';
+import { TITLES, POPULAR_IDS, byId, recommend, reviewsFor, tasteSummary } from './data.js';
+import { artEnabled, imageUrl, useArt } from './lib/art.js';
 import {
   BackHeader,
   Chips,
@@ -23,7 +24,7 @@ export function Home() {
   const { setQuery, genre, setGenre, openTab, push, ratings, focusSearchRef } = useStore();
   useDwell('browse_home');
 
-  const popular = TITLES.slice(0, 3);
+  const popular = POPULAR_IDS.slice(0, 3).map(byId);
   const recs = useMemo(() => recommend(ratings), [ratings]);
   const open = (id) => push({ name: 'details', id });
   const pickGenre = (g) => {
@@ -98,7 +99,7 @@ export function Explore() {
     () =>
       TITLES.filter(
         (t) =>
-          t.name.toLowerCase().includes(query.trim().toLowerCase()) && (genre === 'All' || t.genre === genre)
+          t.name.toLowerCase().includes(query.trim().toLowerCase()) && (genre === 'All' || t.genres.includes(genre))
       ),
     [query, genre]
   );
@@ -180,6 +181,8 @@ export function Explore() {
 }
 
 /* ------------------------------ Details --------------------------- */
+const NO_TITLE = { id: '__none', name: '', kind: 'Movie', year: 0 };
+
 export function Details({ id }) {
   const { simplified } = useAdaptive();
   const { pop, push, watchlist, addToWatchlist, ratings, showToast } = useStore();
@@ -187,15 +190,24 @@ export function Details({ id }) {
   const [more, setMore] = useState(false);
 
   const t = byId(id);
+  const art = useArt(t || NO_TITLE);
   if (!t) return <BackHeader title="Title Details" onBack={pop} />;
   const inList = watchlist.includes(id);
   const mine = ratings[id];
   const showSecondary = !simplified || more;
+  const backdrop = art && (art.backdrop || art.poster) ? imageUrl(art.backdrop || art.poster, 'w780') : null;
 
   return (
     <>
       <BackHeader title="Title Details" onBack={pop} />
-      <div className="hero" style={{ background: `linear-gradient(170deg, ${t.colors[0]}, ${t.colors[1]})` }}>
+      <div
+        className="hero"
+        style={{
+          background: backdrop
+            ? `linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.45)), url(${backdrop}) center / cover`
+            : `linear-gradient(170deg, ${t.colors[0]}, ${t.colors[1]})`,
+        }}
+      >
         <button
           type="button"
           className="play"
@@ -210,11 +222,14 @@ export function Details({ id }) {
         <div>
           <h2 className="display" style={{ fontSize: 22 }}>{t.name}</h2>
           <p className="caption">
-            {t.kind} · {t.year} · {t.genre}
+            {t.kind} · {t.year} · {t.genres.join(', ')}
+          </p>
+          <p className="caption">
+            {t.runtime} · Rated {t.age} · {t.by}
           </p>
           <p style={{ marginTop: 4 }}>
             <span className="star" aria-hidden="true">★</span>{' '}
-            <b>{t.rating}</b> <span className="caption">({t.votes.toLocaleString()} ratings)</span>
+            <b>{t.rating}</b> <span className="caption">/ 5 audience score</span>
           </p>
         </div>
         <p>{t.desc}</p>
@@ -248,7 +263,7 @@ export function Details({ id }) {
               </button>
             </div>
             <button type="button" className="list-btn" onClick={() => push({ name: 'reviews', id })}>
-              <span>Viewer Reviews (128)</span>
+              <span>Viewer Reviews ({reviewsFor(id).length})</span>
               <Icon name="chevron" size={18} />
             </button>
           </>
@@ -275,7 +290,7 @@ export function Reviews({ id }) {
         <div className="display" style={{ fontSize: 34 }}>{t ? t.rating : ''}</div>
         <div>
           <div className="star" aria-hidden="true">★★★★★</div>
-          <div className="caption">128 reviews</div>
+          <div className="caption">{reviews.length} sample reviews</div>
         </div>
       </div>
       <ul className="stack" style={{ listStyle: 'none', padding: 0, marginTop: 14 }}>
@@ -354,7 +369,7 @@ export function Rate({ id }) {
           <Poster t={t} className="thumb-sm" />
           <div>
             <div className="title">{t.name}</div>
-            <div className="caption">{t.kind} · {t.year} · {t.genre}</div>
+            <div className="caption">{t.kind} · {t.year} · {t.genres.join(', ')}</div>
           </div>
         </div>
       )}
@@ -453,7 +468,7 @@ export function Watchlist() {
                   <Poster t={t} className="thumb" />
                   <button type="button" className="grow" onClick={() => push({ name: 'details', id: t.id })}>
                     <div className="card-name" style={{ marginTop: 0 }}>{t.name}</div>
-                    <div className="card-meta">{t.kind} · {t.genre}</div>
+                    <div className="card-meta">{t.kind} · {t.year} · {t.genres.join(', ')}</div>
                     <div className="card-meta">
                       <span className="star" aria-hidden="true">★</span> {t.rating}{' '}
                       {watched.includes(t.id) && <span className="badge">Watched</span>}
@@ -570,6 +585,12 @@ export function Profile() {
           <Icon name="chevron" size={18} />
         </button>
       </div>
+      {artEnabled && (
+        <p className="caption" style={{ marginTop: 20 }}>
+          Posters and backdrops: The Movie Database (TMDB). This product uses the TMDB API but is not endorsed or
+          certified by TMDB.
+        </p>
+      )}
     </>
   );
 }
@@ -598,10 +619,30 @@ function Slider({ id, label, min, max, step = 1, value, onChange, unit = '' }) {
 
 export function Lab() {
   const a = useAdaptive();
-  const { pop, simulateFail, setSimulateFail } = useStore();
+  const { pop, simulateFail, setSimulateFail, cloud, syncNow } = useStore();
   const { settings } = a;
   const [cloudRows, setCloudRows] = useState(null);
   const [cloudMsg, setCloudMsg] = useState('');
+  const [insights, setInsights] = useState(null);
+
+  const loadInsights = async () => {
+    setCloudMsg('Loading insights…');
+    const data = await fetchInsights();
+    if (!data) {
+      setCloudMsg('Could not load from Firestore. Check your config, Anonymous sign-in and security rules.');
+      return;
+    }
+    setInsights(data);
+    setCloudMsg(`Insights built from ${data.total} stored events.`);
+  };
+
+  const cloudLabel = {
+    off: 'Off (no Firebase keys)',
+    connecting: 'Connecting…',
+    saving: 'Saving…',
+    synced: 'Synced',
+    error: 'Error: check config and rules',
+  }[cloud.status];
 
   const loadCloud = async () => {
     setCloudMsg('Loading…');
@@ -684,6 +725,42 @@ export function Lab() {
         </button>
       </div>
 
+      <h2 className="title" style={{ margin: '16px 0 8px' }}>Cloud database (Firebase)</h2>
+      <div className="panel">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <span className={`pill ${cloud.status === 'synced' ? 'on' : ''}`} role="status">Cloud: {cloudLabel}</span>
+          {cloud.uid && <span className="pill">User: {cloud.uid.slice(0, 6)}…</span>}
+          {cloud.lastSync && <span className="pill">Last sync: {new Date(cloud.lastSync).toLocaleTimeString()}</span>}
+        </div>
+        <p className="caption" style={{ marginTop: 8 }}>
+          {cloudEnabled
+            ? 'Your ratings, watchlist and friction log are stored in Firestore under an anonymous user, and restored automatically when you open Movix again.'
+            : 'Add Firebase keys (see README) to store your ratings, watchlist and friction log in the cloud.'}
+        </p>
+        {cloudEnabled && (
+          <>
+            <div className="btn-row" style={{ marginTop: 12 }}>
+              <button type="button" className="btn" onClick={syncNow}>Sync now</button>
+              <button type="button" className="btn" onClick={loadInsights}>Show insights</button>
+            </div>
+            <button type="button" className="link-btn" onClick={loadCloud}>Load stored events from cloud</button>
+            <p className="caption" role="status">{cloudMsg}</p>
+            {insights && (
+              <div className="stack" data-testid="insights">
+                <p><b>{insights.total}</b> events stored</p>
+                <p className="caption">
+                  Most frequent sources:{' '}
+                  {insights.bySource.slice(0, 5).map(([k, n]) => `${k} (${n})`).join(', ') || 'none yet'}
+                </p>
+                <p className="caption">
+                  By screen: {insights.byScreen.slice(0, 5).map(([k, n]) => `${k} (${n})`).join(', ') || 'none yet'}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
       <div className="section-head">
         <h2 className="title">Friction log ({rows.length})</h2>
         <span>
@@ -692,14 +769,9 @@ export function Lab() {
         </span>
       </div>
       <p className="caption" style={{ marginBottom: 8 }}>
-        {cloudEnabled ? 'Stored locally and in Firebase Firestore.' : 'Stored on this device. Add Firebase keys to also store it in the cloud.'}
+        {cloudRows ? 'Showing events loaded from Firestore.' : cloudEnabled ? 'Stored on this device and in Firestore.' : 'Stored on this device.'}
+        {' '}Clear only removes the local copy.
       </p>
-      {cloudEnabled && (
-        <div className="row" style={{ marginBottom: 10 }}>
-          <button type="button" className="btn" style={{ width: 'auto' }} onClick={loadCloud}>Load from cloud</button>
-          <span className="caption" role="status">{cloudMsg}</span>
-        </div>
-      )}
       {rows.length === 0 ? (
         <p className="caption">No events yet. Try tapping Save with no stars, or searching for “Comedy”.</p>
       ) : (
