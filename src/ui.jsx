@@ -78,19 +78,22 @@ export function Poster({ t, className = 'poster' }) {
   );
 }
 
-export function TitleCard({ t, onOpen, reason }) {
+export function TitleCard({ t, onOpen, reason, genre }) {
+  // Show the genre the user filtered by, not just the first one in the list.
+  const shownGenre = genre && t.genres.includes(genre) ? genre : t.genre;
   return (
     <button
       type="button"
       className="card-btn"
       onClick={() => onOpen(t.id)}
-      aria-label={`${t.name}, ${t.genre}, rated ${t.rating} out of 5`}
+      aria-label={`${t.name}, ${shownGenre}, age rating ${t.age}, rated ${t.rating} out of 5`}
     >
       <Poster t={t} />
       <div className="card-name">{t.name}</div>
       <div className="card-meta">
-        <span className="star" aria-hidden="true">★</span> {t.rating} · {t.genre}
+        <span className="star" aria-hidden="true">★</span> {t.rating} · {shownGenre}
       </div>
+      <div className="card-meta">Rated <span className="card-age">{t.age}</span></div>
       {reason && <div className="reason">{reason}</div>}
     </button>
   );

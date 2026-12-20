@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AdaptiveProvider, useAdaptive } from './adaptive/AdaptiveProvider.jsx';
 import { StoreProvider, useStore } from './store.jsx';
 import { Icon } from './ui.jsx';
+import { Dashboard } from './dashboard.jsx';
 import { Details, Explore, History, Home, Lab, Profile, Rate, Reviews, Watchlist } from './screens.jsx';
 
 const TABS = [
@@ -49,6 +50,7 @@ function Shell() {
   else if (view && view.name === 'reviews') content = <Reviews key={view.id} id={view.id} />;
   else if (view && view.name === 'rate') content = <Rate key={view.id} id={view.id} />;
   else if (view && view.name === 'lab') content = <Lab />;
+  else if (view && view.name === 'dashboard') content = <Dashboard />;
   else {
     const Screen = TAB_SCREENS[tab];
     content = <Screen />;

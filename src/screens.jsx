@@ -160,7 +160,7 @@ export function Explore() {
           </div>
           <div className="grid two">
             {results.map((t) => (
-              <TitleCard key={t.id} t={t} onOpen={open} />
+              <TitleCard key={t.id} t={t} onOpen={open} genre={genre} />
             ))}
           </div>
         </>
@@ -220,7 +220,7 @@ export function Details({ id }) {
 
       <div className="stack" style={{ marginTop: 14 }}>
         <div>
-          <h2 className="display" style={{ fontSize: 22 }}>{t.name}</h2>
+          <h2 className="display" style={{ fontSize: '1.375rem' }}>{t.name}</h2>
           <p className="caption">
             {t.kind} · {t.year} · {t.genres.join(', ')}
           </p>
@@ -287,7 +287,7 @@ export function Reviews({ id }) {
     <>
       <BackHeader title="Viewer Reviews" onBack={pop} />
       <div className="panel row">
-        <div className="display" style={{ fontSize: 34 }}>{t ? t.rating : ''}</div>
+        <div className="display" style={{ fontSize: '2.125rem' }}>{t ? t.rating : ''}</div>
         <div>
           <div className="star" aria-hidden="true">★★★★★</div>
           <div className="caption">{reviews.length} sample reviews</div>
@@ -431,9 +431,11 @@ export function Rate({ id }) {
 export function Watchlist() {
   const { watchlist, watched, removeFromWatchlist, push, openTab } = useStore();
   const [filter, setFilter] = useState('all');
+  const [kind, setKind] = useState('all'); // Movies / Series filter (usability test, P03)
   const items = watchlist
     .map(byId)
     .filter(Boolean)
+    .filter((t) => kind === 'all' || t.kind === kind)
     .filter((t) => (filter === 'all' ? true : filter === 'watched' ? watched.includes(t.id) : !watched.includes(t.id)));
 
   return (
@@ -452,7 +454,14 @@ export function Watchlist() {
       ) : (
         <>
           <p className="caption">{watchlist.length} saved titles</p>
-          <div className="segment" role="group" aria-label="Filter watchlist">
+          <div className="segment" role="group" aria-label="Filter by type">
+            {[['all', 'All types'], ['Movie', 'Movies'], ['Series', 'TV series']].map(([k, label]) => (
+              <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="segment" role="group" aria-label="Filter by watched status">
             {[['all', 'All'], ['not', 'Not watched'], ['watched', 'Watched']].map(([k, label]) => (
               <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
                 {label}
@@ -581,6 +590,13 @@ export function Profile() {
           <span>
             <b>Adaptive UX Lab</b>
             <span className="caption" style={{ display: 'block' }}>Live sensors, thresholds and friction log</span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+        <button type="button" className="list-btn" onClick={() => push({ name: 'dashboard' })}>
+          <span>
+            <b>Monitoring dashboard</b>
+            <span className="caption" style={{ display: 'block' }}>Live results from all test sessions</span>
           </span>
           <Icon name="chevron" size={18} />
         </button>

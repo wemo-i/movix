@@ -157,3 +157,28 @@ export async function saveState(state) {
     return false;
   }
 }
+
+/**
+ * Monitoring dashboard: read the friction events of ALL users (collection-group query).
+ * Needs the read rule documented in docs/Dashboard_Rules.md. Returns { events } or { error }.
+ */
+export async function fetchAllEvents(max = 5000) {
+  const c = await getFirebase();
+  if (!c) return { error: 'Firebase is not configured or could not sign in.' };
+  try {
+    const snap = await c.fs.getDocs(c.fs.query(c.fs.collectionGroup(c.db, 'frictionLogs'), c.fs.limit(max)));
+    return {
+      events: snap.docs.map((d) => {
+        const { createdAt, ...rest } = d.data();
+        return { ...rest, uid: d.ref.parent.parent ? d.ref.parent.parent.id : null };
+      }),
+    };
+  } catch (err) {
+    const denied = err && err.code === 'permission-denied';
+    return {
+      error: denied
+        ? 'Firestore denied the read. Add the collection-group read rule for frictionLogs (see docs/Dashboard_Rules.md) and publish it.'
+        : `Could not read from Firestore: ${err && err.message ? err.message : err}`,
+    };
+  }
+}
