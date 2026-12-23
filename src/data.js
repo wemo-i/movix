@@ -143,7 +143,7 @@ export const SEED_WATCHED = ['spirited-away'];
  * affinity(genre) = sum over rated titles of (stars - 3), counted for every genre of the title.
  * Fully explainable, which is why each result carries a "because you rated ..." reason (Nielsen H1).
  */
-export function recommend(ratings, limit = 3) {
+export function recommend(ratings, limit = 3, watched = []) {
   const affinity = {};
   const best = {};
   Object.entries(ratings).forEach(([id, r]) => {
@@ -154,7 +154,7 @@ export function recommend(ratings, limit = 3) {
       if (!best[g] || r.stars > best[g]) best[g] = r.stars;
     });
   });
-  return TITLES.filter((t) => !ratings[t.id])
+  return TITLES.filter((t) => !ratings[t.id] && !watched.includes(t.id))
     .map((t) => {
       const score = t.genres.reduce((sum, g) => sum + (affinity[g] || 0), 0) * 10 + t.rating;
       const liked = t.genres.filter((g) => affinity[g] > 0).sort((a, b) => affinity[b] - affinity[a])[0];
@@ -188,4 +188,18 @@ export function tasteSummary(ratings) {
     average: entries.length ? (total / entries.length).toFixed(1) : '0.0',
     count: entries.length,
   };
+}
+
+/** Home "Popular this week": hides watched/rated titles and puts the user's favourite genres first. */
+export function popularFor(ratings, watched, limit = 3) {
+  const affinity = {};
+  Object.entries(ratings).forEach(([id, r]) => {
+    const t = byId(id);
+    if (t) t.genres.forEach((g) => (affinity[g] = (affinity[g] || 0) + (r.stars - 3)));
+  });
+  const score = (t) => t.genres.reduce((sum, g) => sum + (affinity[g] || 0), 0);
+  return POPULAR_IDS.filter((id) => !ratings[id] && !watched.includes(id))
+    .map(byId)
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, limit);
 }

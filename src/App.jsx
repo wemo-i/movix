@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdaptiveProvider, useAdaptive } from './adaptive/AdaptiveProvider.jsx';
 import { StoreProvider, useStore } from './store.jsx';
 import { Icon } from './ui.jsx';
@@ -112,11 +112,45 @@ function Shell() {
   );
 }
 
+// Demo sign-in screen: no real authentication, nothing typed here is stored or sent.
+function Gate() {
+  const [entered, setEntered] = useState(() => sessionStorage.getItem('movix_entered') === '1');
+  const enter = (e) => {
+    e.preventDefault();
+    sessionStorage.setItem('movix_entered', '1');
+    setEntered(true);
+  };
+  // Team-only page, kept out of the user's screens: open the site with ?admin
+  if (new URLSearchParams(window.location.search).has('admin')) {
+    return (
+      <div className="app">
+        <main>
+          <Dashboard />
+        </main>
+      </div>
+    );
+  }
+  if (entered) return <Shell />;
+  return (
+    <div className="app">
+      <main className="login">
+        <h1 className="brand">MOVIX</h1>
+        <p className="caption">Demo sign-in. Do not enter a real password.</p>
+        <form className="stack" onSubmit={enter}>
+          <input type="text" aria-label="Name" placeholder="Name" autoComplete="off" />
+          <button type="submit" className="btn primary">Sign in</button>
+          <button type="button" className="btn" onClick={enter}>Continue as guest</button>
+        </form>
+      </main>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AdaptiveProvider>
       <StoreProvider>
-        <Shell />
+        <Gate />
       </StoreProvider>
     </AdaptiveProvider>
   );

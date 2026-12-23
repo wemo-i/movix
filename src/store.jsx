@@ -151,6 +151,28 @@ export function StoreProvider({ children }) {
     [setWatchlist, logEvent, showToast]
   );
 
+  const toggleWatched = useCallback(
+    (id) => {
+      const was = watched.includes(id);
+      setWatched((w) => (was ? w.filter((x) => x !== id) : [...w, id]));
+      // A watched title with no rating goes to the Watchlist, so it can be rated later.
+      if (!was && !ratings[id]) setWatchlist((w) => (w.includes(id) ? w : [id, ...w]));
+      logEvent('user', was ? 'unmark_watched' : 'mark_watched', id);
+      showToast({ text: was ? 'Removed from watched' : 'Marked as watched ✓' });
+    },
+    [watched, ratings, setWatched, setWatchlist, logEvent, showToast]
+  );
+
+  const [moods, setMoods] = usePersistent('movix2_moods', {});
+  const setMood = useCallback(
+    (id, mood) => {
+      setMoods((m) => ({ ...m, [id]: mood }));
+      logEvent('user', `mood_${mood}`, id);
+      showToast({ text: 'Thanks for telling us' });
+    },
+    [setMoods, logEvent, showToast]
+  );
+
   const saveRating = useCallback(
     (id, stars, text) => {
       setRatings((r) => ({ ...r, [id]: { stars, text, ts: Date.now() } }));
@@ -176,6 +198,9 @@ export function StoreProvider({ children }) {
     addToWatchlist,
     removeFromWatchlist,
     saveRating,
+    toggleWatched,
+    moods,
+    setMood,
     simulateFail,
     setSimulateFail,
     query,

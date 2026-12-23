@@ -3,7 +3,7 @@ import { useAdaptive, DEFAULT_SETTINGS } from './adaptive/AdaptiveProvider.jsx';
 import { useDwell } from './adaptive/useDwell.js';
 import { useStore } from './store.jsx';
 import { fetchCloud, fetchInsights, cloudEnabled } from './lib/logger.js';
-import { TITLES, POPULAR_IDS, byId, recommend, reviewsFor, tasteSummary } from './data.js';
+import { TITLES, byId, popularFor, recommend, reviewsFor, tasteSummary } from './data.js';
 import { artEnabled, imageUrl, useArt } from './lib/art.js';
 import {
   BackHeader,
@@ -21,11 +21,11 @@ import {
 /* ------------------------------ Home ------------------------------ */
 export function Home() {
   const { simplified } = useAdaptive();
-  const { setQuery, genre, setGenre, openTab, push, ratings, focusSearchRef } = useStore();
+  const { setQuery, genre, setGenre, openTab, push, ratings, watched, focusSearchRef } = useStore();
   useDwell('browse_home');
 
-  const popular = POPULAR_IDS.slice(0, 3).map(byId);
-  const recs = useMemo(() => recommend(ratings), [ratings]);
+  const popular = popularFor(ratings, watched);
+  const recs = useMemo(() => recommend(ratings, 3, watched), [ratings, watched]);
   const open = (id) => push({ name: 'details', id });
   const pickGenre = (g) => {
     setGenre(g);
@@ -54,11 +54,12 @@ export function Home() {
       <Chips value={genre} onChange={pickGenre} limited={simplified} />
 
       <div className="section-head">
-        <h2 className="title">Popular this week</h2>
+        <h2 className="title">Popular this week for you</h2>
         <button type="button" className="link-btn" onClick={() => openTab('explore')}>
           See all
         </button>
       </div>
+      <p className="caption">Ordered by your ratings. Watched titles are hidden.</p>
       <div className="grid">
         {popular.map((t) => (
           <TitleCard key={t.id} t={t} onOpen={open} />
@@ -185,7 +186,7 @@ const NO_TITLE = { id: '__none', name: '', kind: 'Movie', year: 0 };
 
 export function Details({ id }) {
   const { simplified } = useAdaptive();
-  const { pop, push, watchlist, addToWatchlist, ratings, showToast } = useStore();
+  const { pop, push, watchlist, addToWatchlist, ratings, showToast, watched, toggleWatched, moods, setMood } = useStore();
   useDwell('title_details');
   const [more, setMore] = useState(false);
 
@@ -247,6 +248,22 @@ export function Details({ id }) {
         >
           {inList ? '✓ Added to Watchlist' : 'Add to Watchlist'}
         </button>
+
+        <button type="button" className={`btn ${watched.includes(id) ? 'added' : ''}`} aria-pressed={watched.includes(id)} onClick={() => toggleWatched(id)}>
+          {watched.includes(id) ? '✓ Watched' : '👁 Mark as watched'}
+        </button>
+        {watched.includes(id) && (
+          <div role="group" aria-label="Did you like it?">
+            <p className="caption">Did you like it? (optional)</p>
+            <div className="btn-row">
+              {[['loved', '😍 Loved'], ['ok', '🙂 Fine'], ['no', '😕 Not for me']].map(([k, label]) => (
+                <button key={k} type="button" className={`btn ${moods[id] === k ? 'added' : ''}`} aria-pressed={moods[id] === k} onClick={() => setMood(id, k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {showSecondary ? (
           <>
@@ -429,14 +446,16 @@ export function Rate({ id }) {
 
 /* ----------------------------- Watchlist -------------------------- */
 export function Watchlist() {
-  const { watchlist, watched, removeFromWatchlist, push, openTab } = useStore();
+  const { watchlist, watched, ratings, removeFromWatchlist, push, openTab } = useStore();
+  const unrated = (t) => watched.includes(t.id) && !ratings[t.id];
   const [filter, setFilter] = useState('all');
   const [kind, setKind] = useState('all'); // Movies / Series filter (usability test, P03)
   const items = watchlist
     .map(byId)
     .filter(Boolean)
     .filter((t) => kind === 'all' || t.kind === kind)
-    .filter((t) => (filter === 'all' ? true : filter === 'watched' ? watched.includes(t.id) : !watched.includes(t.id)));
+    .filter((t) => (filter === 'all' ? true : filter === 'watched' ? watched.includes(t.id) : !watched.includes(t.id)))
+    .sort((a, b) => unrated(b) - unrated(a));
 
   return (
     <>
@@ -483,6 +502,11 @@ export function Watchlist() {
                       {watched.includes(t.id) && <span className="badge">Watched</span>}
                     </div>
                   </button>
+                  {unrated(t) && (
+                    <button type="button" className="chip" aria-label={`Rate ${t.name}`} onClick={() => push({ name: 'rate', id: t.id })}>
+                      ★ Rate
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="icon-btn"
@@ -566,7 +590,7 @@ export function Profile() {
       <div className="stats">
         <div className="stat"><b>{taste.count}</b><span className="caption">Rated</span></div>
         <div className="stat"><b>{watchlist.length}</b><span className="caption">Watchlist</span></div>
-        <div className="stat"><b>{taste.average}</b><span className="caption">Avg rating</span></div>
+        <div className="stat"><b>{taste.count === 0 ? '–' : taste.average >= 4 ? '😍' : taste.average >= 3 ? '🙂' : '😕'}</b><span className="caption">{taste.count === 0 ? 'Mood' : taste.average >= 4 ? 'Mostly loved' : taste.average >= 3 ? 'Mostly liked' : 'Hard to please'}</span></div>
       </div>
 
       <h2 className="title">Your taste</h2>
@@ -590,13 +614,6 @@ export function Profile() {
           <span>
             <b>Adaptive UX Lab</b>
             <span className="caption" style={{ display: 'block' }}>Live sensors, thresholds and friction log</span>
-          </span>
-          <Icon name="chevron" size={18} />
-        </button>
-        <button type="button" className="list-btn" onClick={() => push({ name: 'dashboard' })}>
-          <span>
-            <b>Monitoring dashboard</b>
-            <span className="caption" style={{ display: 'block' }}>Live results from all test sessions</span>
           </span>
           <Icon name="chevron" size={18} />
         </button>

@@ -45,7 +45,12 @@ export function summarize(events) {
     a[0].localeCompare(b[0])
   );
 
+  const moodRows = {};
+  rows.filter((r) => String(r.source).startsWith('mood_')).forEach((r) => (moodRows[`${r.uid}|${r.detail}`] = r.source));
+  const answers = Object.values(moodRows);
+
   return {
+    likedShare: answers.length ? Math.round((answers.filter((a) => a === 'mood_loved').length / answers.length) * 100) : null,
     total: rows.length,
     users: users.size,
     sessions: sessions.size,

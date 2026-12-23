@@ -40,6 +40,13 @@ function Bars({ title, rows, empty = 'No events recorded yet.' }) {
 
 const pct = (v) => (v === null ? 'n/a' : `${v}%`);
 
+// Proposed targets: [label, key, good, expected]. Higher is better.
+const CRITERIA = [
+  ['Recovery after an error', 'recoveryRate', 90, 70],
+  ['Loved the title', 'likedShare', 70, 50],
+];
+const verdict = (v, good, ok) => (v === null ? 'No data yet' : v >= good ? '🟢 Good' : v >= ok ? '🟡 Expected' : '🔴 Poor');
+
 export function DashboardView({ s, loadedAt }) {
   return (
     <>
@@ -55,6 +62,15 @@ export function DashboardView({ s, loadedAt }) {
         {s.total} stored events from {s.users} anonymous users. Recovery: {s.recovered} of {s.withErrors} sessions with
         an error went on to complete a task. Updated {loadedAt}.
       </p>
+      <section className="panel" style={{ marginBottom: 12 }}>
+        <h3 className="title" style={{ marginBottom: 8 }}>Against our targets</h3>
+        {CRITERIA.map(([name, key, good, ok]) => (
+          <p key={key}>
+            {name}: <b>{pct(s[key])}</b> · {verdict(s[key], good, ok)}
+            <span className="caption" style={{ display: 'block' }}>Good ≥ {good}% · Expected ≥ {ok}% · Poor &lt; {ok}%</span>
+          </p>
+        ))}
+      </section>
       <Bars title="Input errors by cause" rows={s.errorSources} />
       <Bars title="Hesitation alerts by screen" rows={s.hesitationScreens} />
       <Bars title="Adaptive UI triggers" rows={s.adaptTriggers} />
@@ -85,7 +101,7 @@ export function Dashboard() {
 
   return (
     <>
-      <BackHeader title="Monitoring dashboard" onBack={pop} />
+      <BackHeader title="Monitoring dashboard" onBack={() => (window.location.search ? window.location.assign('/') : pop())} />
       <p className="caption">Live counts from the friction events stored in Firebase Firestore. Nothing here is sample data.</p>
       <button type="button" className="btn" onClick={load} style={{ margin: '10px 0' }}>Refresh</button>
       {state.status === 'loading' && <p role="status">Loading from Firestore…</p>}
